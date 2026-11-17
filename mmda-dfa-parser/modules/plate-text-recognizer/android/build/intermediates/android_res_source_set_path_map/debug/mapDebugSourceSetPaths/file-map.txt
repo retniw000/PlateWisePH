@@ -1,0 +1,9 @@
+expo.modules.platetextrecognizer.plate-text-recognizer-pngs-0 D:\DOCUMENTS\platewise-ph\mmda-dfa-parser\modules\plate-text-recognizer\android\build\generated\res\pngs\debug
+expo.modules.platetextrecognizer.plate-text-recognizer-updated_navigation_xml-1 D:\DOCUMENTS\platewise-ph\mmda-dfa-parser\modules\plate-text-recognizer\android\build\generated\updated_navigation_xml\debug
+expo.modules.platetextrecognizer.plate-text-recognizer-mergeDebugResources-2 D:\DOCUMENTS\platewise-ph\mmda-dfa-parser\modules\plate-text-recognizer\android\build\intermediates\incremental\debug\mergeDebugResources\merged.dir
+expo.modules.platetextrecognizer.plate-text-recognizer-mergeDebugResources-3 D:\DOCUMENTS\platewise-ph\mmda-dfa-parser\modules\plate-text-recognizer\android\build\intermediates\incremental\debug\mergeDebugResources\stripped.dir
+expo.modules.platetextrecognizer.plate-text-recognizer-debug-4 D:\DOCUMENTS\platewise-ph\mmda-dfa-parser\modules\plate-text-recognizer\android\build\intermediates\merged_res\debug\mergeDebugResources
+expo.modules.platetextrecognizer.plate-text-recognizer-debug-5 D:\DOCUMENTS\platewise-ph\mmda-dfa-parser\modules\plate-text-recognizer\android\build\intermediates\packaged_res\debug\packageDebugResources
+expo.modules.platetextrecognizer.plate-text-recognizer-debug-6 D:\DOCUMENTS\platewise-ph\mmda-dfa-parser\modules\plate-text-recognizer\android\src\debug\res
+expo.modules.platetextrecognizer.plate-text-recognizer-main-7 D:\DOCUMENTS\platewise-ph\mmda-dfa-parser\modules\plate-text-recognizer\android\src\main\res
+gradleHome-0 C:\Users\Marcus\.gradle
