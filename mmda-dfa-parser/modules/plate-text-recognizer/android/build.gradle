@@ -1,4 +1,4 @@
-// PlateWise PH — COSC 302 Group 12 (BULAN, ZALDY MARCUS, B.; Del Mundo, M. A.; Librado, C. T.; Paz, L. H.)
+// PlateWise PH — COSC 302 Group 12
 // Local Expo module: on-device Google ML Kit text recognition (bundled model, works offline).
 plugins {
   id 'com.android.library'
