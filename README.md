@@ -1,6 +1,6 @@
 <!--
   MMDA Coding DFA Parser — COSC 302 Automata and Language Theory
-  Group 12: BULAN, ZALDY MARCUS, B. · Del Mundo, M. A. · Librado, C. T. · Paz, L. H.
+  Group 12
 -->
 # PlateWise PH — MMDA Coding DFA Parser (React Native + Expo, Android)
 

@@ -3,10 +3,7 @@
  *  Project : Design and Verification of a Regular Language Parser for
  *            MMDA Coding Rules Using Finite State Automata
  *  Course  : COSC 302 – Automata and Language Theory
- *  Group 12: BULAN, ZALDY MARCUS, B.
- *            Del Mundo, M. A.
- *            Librado, C. T.
- *            Paz, L. H.
+ *  Group 12
  * ============================================================================
  */
 
