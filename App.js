@@ -22,10 +22,15 @@
  *    4. Automata Acceptor        – hands the symbol array to DFAEngine.js and
  *                                  shows only the final verdict (the DFA runs
  *                                  behind the scenes; no trace is displayed).
+ *    5. Rule Compliance Engine   – logs an Apprehension Flag (ApprehensionLog.js)
+ *                                  when the DFA ends in S_Coding. Only live checks
+ *                                  (Check plate, Scan plate, My cars → Details) are
+ *                                  logged; Schedule checks and the My cars refresh
+ *                                  are not.
  *
- *  Screens: Splash → Onboarding → Check plate / Scan plate / Coding result,
- *           Schedule tab, Guide tab. Saved plates are kept on the phone
- *           (AsyncStorage) and offered on Check plate and Schedule.
+ *  Screens: Splash → Onboarding → Check plate / Scan plate / Coding result /
+ *           Flagged violations, My cars tab, Schedule tab, Guide tab. Saved
+ *           plates and flags are kept on the phone (AsyncStorage).
  * ============================================================================
  */
 
@@ -78,6 +83,7 @@ import {
   windowAt,
   windowShort,
 } from './CodingRules';
+import { FLAG_STATUS, addFlag, clearFlags, deleteFlag, getFlags, setFlagStatus } from './ApprehensionLog';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -332,6 +338,7 @@ function buildCheck({ raw, source, day, h24, m, holiday, holidayName = null, mod
     timeSymbol,
     mode,
     city,
+    source,
     rules: rulesFor(city),
   };
 }
@@ -1247,12 +1254,27 @@ function ThemeToggle() {
   );
 }
 
-function HomeScreen({ plateText, setPlateText, city, onPickCity, onScan, onCheck, onHelp, holiday, cars }) {
+function HomeScreen({ plateText, setPlateText, city, onPickCity, onScan, onCheck, onHelp, onFlags, pendingFlags, holiday, cars }) {
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <View style={styles.topRow}>
         <Brand />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Pressable
+            onPress={onFlags}
+            hitSlop={10}
+            style={styles.iconBtn}
+            accessibilityLabel={pendingFlags ? `Flagged violations, ${pendingFlags} pending` : 'Flagged violations'}
+          >
+            <Feather name="flag" size={19} color={C.ink} />
+            {pendingFlags > 0 && (
+              <View style={styles.badge}>
+                <T w="b" style={styles.badgeText}>
+                  {pendingFlags > 99 ? '99+' : pendingFlags}
+                </T>
+              </View>
+            )}
+          </Pressable>
           <ThemeToggle />
           <Pressable onPress={onHelp} hitSlop={10} style={styles.iconBtn} accessibilityLabel="How coding works">
             <Feather name="help-circle" size={20} color={C.ink} />
@@ -1709,7 +1731,40 @@ function whyText(check, st) {
   return `${rule} ${mine}`;
 }
 
-function ResultScreen({ check, onBack, onAnother, cars, onSave }) {
+/** Small line under a live Coding Restriction result: was an Apprehension Flag logged? */
+function FlagNote({ note, onView }) {
+  if (!note) return null;
+  let icon = 'flag';
+  let color = C.red;
+  let text = 'Logged for review';
+  if (note.error) {
+    icon = 'alert-circle';
+    color = C.muted;
+    text = 'Could not log this for review';
+  } else if (!note.added) {
+    icon = 'check';
+    color = C.body;
+    text = 'Already logged for this coding window';
+  }
+  return (
+    <FadeIn delay={220} style={[styles.card, styles.flagNote]}>
+      <Feather name={icon} size={16} color={color} />
+      <T w="s" style={{ flex: 1, marginLeft: 10, fontSize: 13, color }}>
+        {text}
+      </T>
+      {!note.error && (
+        <Pressable onPress={onView} hitSlop={8} style={styles.carCheck} accessibilityLabel="View flagged violations">
+          <T w="s" style={{ fontSize: 13, color: C.teal }}>
+            View
+          </T>
+          <Feather name="chevron-right" size={16} color={C.teal} />
+        </Pressable>
+      )}
+    </FadeIn>
+  );
+}
+
+function ResultScreen({ check, onBack, onAnother, cars, onSave, flagNote, onViewFlags }) {
   const savedCar = cars.find((c) => c.plate === check.std.plate);
   const st = statusFor(check);
   const [why, setWhy] = useState(false);
@@ -1777,6 +1832,8 @@ function ResultScreen({ check, onBack, onAnother, cars, onSave }) {
         )}
       </PopIn>
 
+      {st.kind === 'restricted' && <FlagNote note={flagNote} onView={onViewFlags} />}
+
       {st.kind !== 'invalid' && (
         <FadeIn delay={280} style={[styles.card, styles.whyCard]}>
           <Pressable
@@ -1820,6 +1877,163 @@ function ResultScreen({ check, onBack, onAnother, cars, onSave }) {
       <FadeIn delay={360}>
         <PrimaryButton label="Check another plate" arrow={false} onPress={onAnother} style={{ marginTop: 20 }} />
       </FadeIn>
+    </ScrollView>
+  );
+}
+
+// ============================================================================
+//  FLAGGED VIOLATIONS (Apprehension Flags, see ApprehensionLog.js)
+// ============================================================================
+// A function, not a constant, so the colors follow light/dark mode.
+const flagStyle = (status) =>
+  ({
+    [FLAG_STATUS.PENDING]: { bg: C.amberBg, fg: C.amber, icon: 'clock', label: 'Pending' },
+    [FLAG_STATUS.REVIEWED]: { bg: C.greenBg, fg: C.green, icon: 'check-circle', label: 'Reviewed' },
+    [FLAG_STATUS.DISMISSED]: { bg: C.greyBg, fg: C.body, icon: 'x-circle', label: 'Dismissed' },
+  })[status] || { bg: C.amberBg, fg: C.amber, icon: 'clock', label: 'Pending' };
+
+const FLAG_FILTERS = [
+  ['all', 'All'],
+  [FLAG_STATUS.PENDING, 'Pending'],
+  [FLAG_STATUS.REVIEWED, 'Reviewed'],
+  [FLAG_STATUS.DISMISSED, 'Dismissed'],
+];
+
+const flagDate = (iso) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? '—'
+    : d.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+};
+
+function FlagAction({ icon, label, color = C.teal, onPress }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={6} style={styles.flagAction} accessibilityRole="button">
+      <Feather name={icon} size={15} color={color} />
+      <T w="s" style={{ fontSize: 13, color, marginLeft: 5 }}>
+        {label}
+      </T>
+    </Pressable>
+  );
+}
+
+function FlagCard({ flag, onStatus, onDelete }) {
+  const st = flagStyle(flag.status);
+  const pending = flag.status === FLAG_STATUS.PENDING;
+  return (
+    <Card style={{ padding: 0, overflow: 'hidden' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, paddingBottom: 12 }}>
+        <View style={[styles.carIcon, { backgroundColor: C.redBg }]}>
+          <Feather name="flag" size={22} color={C.red} />
+        </View>
+        <View style={{ flex: 1, marginLeft: 14 }}>
+          <T w="b" style={{ fontSize: 17, letterSpacing: 0.3 }} numberOfLines={1}>
+            {formatPlate(flag.plate)}
+          </T>
+          <T w="m" style={{ fontSize: 13, color: C.red, marginTop: 2 }} numberOfLines={1}>
+            Coding Restriction{flag.codingDay ? ` · ${DAY_NAME[flag.codingDay]} coding` : ''}
+          </T>
+        </View>
+        <View style={[styles.statusPill, { backgroundColor: st.bg }]}>
+          <Feather name={st.icon} size={13} color={st.fg} />
+          <T w="s" style={{ fontSize: 12, color: st.fg, marginLeft: 5 }}>
+            {st.label}
+          </T>
+        </View>
+      </View>
+
+      <View style={styles.flagDetails}>
+        <View style={styles.flagDetailRow}>
+          <Feather name="calendar" size={14} color={C.muted} />
+          <T style={styles.flagDetailText}>
+            {flagDate(flag.timestamp)} · {flag.timeLabel}
+          </T>
+        </View>
+        <View style={styles.flagDetailRow}>
+          <Feather name="map-pin" size={14} color={C.muted} />
+          <T style={styles.flagDetailText}>
+            {flag.city} · {flag.source === 'ocr' ? 'Scanned' : 'Typed'}
+          </T>
+        </View>
+      </View>
+
+      <View style={styles.carFoot}>
+        {pending ? (
+          <>
+            <FlagAction icon="check" label="Mark reviewed" onPress={() => onStatus(flag, FLAG_STATUS.REVIEWED)} />
+            <FlagAction icon="x" label="Dismiss" color={C.body} onPress={() => onStatus(flag, FLAG_STATUS.DISMISSED)} />
+          </>
+        ) : (
+          <FlagAction icon="rotate-ccw" label="Move back to pending" onPress={() => onStatus(flag, FLAG_STATUS.PENDING)} />
+        )}
+        <View style={{ flex: 1 }} />
+        <Pressable
+          onPress={() => onDelete(flag)}
+          hitSlop={8}
+          style={styles.carAction}
+          accessibilityLabel={`Delete flag for ${formatPlate(flag.plate)}`}
+        >
+          <Feather name="trash-2" size={17} color={C.muted} />
+        </Pressable>
+      </View>
+    </Card>
+  );
+}
+
+function FlaggedScreen({ flags, onBack, onStatus, onDelete, onClearAll }) {
+  const [filter, setFilter] = useState('all');
+  const count = (key) => (key === 'all' ? flags.length : flags.filter((f) => f.status === key).length);
+  const shown = filter === 'all' ? flags : flags.filter((f) => f.status === filter);
+  const filterLabel = FLAG_FILTERS.find(([key]) => key === filter)[1].toLowerCase();
+
+  return (
+    <ScrollView contentContainerStyle={styles.page}>
+      <ScreenHeader title="Flagged violations" onBack={onBack} />
+      <T style={styles.sub}>
+        Live checks that matched a Coding Restriction during coding hours. Each one is logged here for ticketing review.
+      </T>
+
+      <View style={[styles.wrap, { marginTop: 18 }]}>
+        {FLAG_FILTERS.map(([key, label]) => (
+          <Chip key={key} label={`${label} · ${count(key)}`} active={filter === key} onPress={() => setFilter(key)} />
+        ))}
+      </View>
+
+      {shown.length === 0 ? (
+        <Card style={{ alignItems: 'center', paddingVertical: 30, marginTop: 16 }}>
+          <View style={[styles.carIcon, { backgroundColor: C.tealSoft, width: 60, height: 60, borderRadius: 18 }]}>
+            <Feather name="flag" size={28} color={C.teal} />
+          </View>
+          <T w="b" style={{ fontSize: 18, marginTop: 14, textAlign: 'center' }}>
+            {flags.length === 0 ? 'No flagged violations yet.' : `No ${filterLabel} flags.`}
+          </T>
+          {flags.length === 0 && (
+            <T style={{ fontSize: 13, color: C.muted, marginTop: 6, textAlign: 'center', paddingHorizontal: 20 }}>
+              A plate is flagged when a live check finds it in coding.
+            </T>
+          )}
+        </Card>
+      ) : (
+        <View style={{ gap: 12, marginTop: 16 }}>
+          {shown.map((flag, i) => (
+            <FadeIn key={flag.id} delay={60 + Math.min(i, 6) * 50}>
+              <FlagCard flag={flag} onStatus={onStatus} onDelete={onDelete} />
+            </FadeIn>
+          ))}
+        </View>
+      )}
+
+      {flags.length > 0 && (
+        <Pressable onPress={onClearAll} style={styles.clearAll} accessibilityRole="button">
+          <Feather name="trash-2" size={18} color={C.red} />
+          <T w="s" style={{ fontSize: 15, color: C.red, marginLeft: 8 }}>
+            Clear all
+          </T>
+        </Pressable>
+      )}
+      <T style={[styles.footnote, { marginTop: 14, textAlign: 'center' }]}>
+        One flag per plate per coding window. Saved on this phone only.
+      </T>
     </ScrollView>
   );
 }
@@ -2158,7 +2372,7 @@ function MainApp() {
   const insets = useSafeAreaInsets();
   const blurTarget = useRef(null); // what the glass tab bar blurs (Android needs an explicit target)
   const [tab, setTab] = useState('check');
-  const [route, setRoute] = useState('home'); // home | scan | result
+  const [route, setRoute] = useState('home'); // home | scan | result | flags
   const [plateText, setPlateText] = useState('');
   const [city, setCity] = useState('Quezon City');
   const [cityOpen, setCityOpen] = useState(false);
@@ -2166,6 +2380,14 @@ function MainApp() {
   const [check, setCheck] = useState(null);
   const [cars, setCars] = useState([]);
   const [editor, setEditor] = useState(null); // { mode: 'add'|'save'|'rename', id?, plate, name }
+  const [flags, setFlags] = useState([]); // Apprehension Flags, newest first
+  const [flagNote, setFlagNote] = useState(null); // { added, flag, error? } for the result on screen
+  const checkSeq = useRef(0); // which check the flag note belongs to
+
+  const refreshFlags = useCallback(() => {
+    getFlags().then(setFlags);
+  }, []);
+  useEffect(refreshFlags, [refreshFlags]);
 
   // Load saved cars (migrating plates saved by the older version) and the last plate checked
   useEffect(() => {
@@ -2240,29 +2462,76 @@ function MainApp() {
     // OCR standardization steps are applied; if they corrected it, use what they typed.
     const useOcr =
       source === 'ocr' && !!ocrRaw && standardizeInput(raw, 'manual').plate === standardizeInput(ocrRaw, 'ocr').plate;
-    const c = buildCheck({
-      raw: useOcr ? ocrRaw : raw,
-      source: useOcr ? 'ocr' : 'manual',
-      day: JS_DAY_TO_SYMBOL[now.getDay()],
-      h24: now.getHours(),
-      m: now.getMinutes(),
-      ...holidayFor(now, holiday),
-      mode: 'live',
-      city,
-    });
+    const c = {
+      ...buildCheck({
+        raw: useOcr ? ocrRaw : raw,
+        source: useOcr ? 'ocr' : 'manual',
+        day: JS_DAY_TO_SYMBOL[now.getDay()],
+        h24: now.getHours(),
+        m: now.getMinutes(),
+        ...holidayFor(now, holiday),
+        mode: 'live',
+        city,
+      }),
+      source, // how the plate was entered (scanned or typed), recorded on the flag
+    };
+    rememberLast(c);
+    setCheck(c);
+    setTab('check');
+    setRoute('result');
+
+    // Rule Compliance Engine: M ended in S_Coding on a live check → log an Apprehension Flag.
+    const seq = ++checkSeq.current;
+    setFlagNote(null);
+    if (c.result.verdict === VERDICT.CODING) {
+      addFlag(c, now).then((res) => {
+        if (res.added) refreshFlags();
+        if (checkSeq.current === seq) setFlagNote(res);
+      });
+    }
+  };
+
+  // Scheduled checks are hypothetical times, so they never log a flag.
+  const runScheduled = ({ day, holiday: hol, holidayName, h24, m }) => {
+    const c = buildCheck({ raw: plateText, source: 'manual', day, h24, m, holiday: hol, holidayName, mode: 'scheduled', city });
+    checkSeq.current += 1;
+    setFlagNote(null);
     rememberLast(c);
     setCheck(c);
     setTab('check');
     setRoute('result');
   };
 
-  const runScheduled = ({ day, holiday: hol, holidayName, h24, m }) => {
-    const c = buildCheck({ raw: plateText, source: 'manual', day, h24, m, holiday: hol, holidayName, mode: 'scheduled', city });
-    rememberLast(c);
-    setCheck(c);
-    setTab('check');
-    setRoute('result');
+  const changeFlagStatus = (flag, status) => {
+    setFlags((list) => list.map((f) => (f.id === flag.id ? { ...f, status } : f)));
+    setFlagStatus(flag.id, status).then((updated) => {
+      if (!updated) refreshFlags(); // not saved: show what is really stored
+    });
   };
+  const removeFlag = (flag) =>
+    Alert.alert('Delete flag?', `Delete the flag for ${formatPlate(flag.plate)} (${flagDate(flag.timestamp)}, ${flag.timeLabel})?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          setFlags((list) => list.filter((f) => f.id !== flag.id));
+          deleteFlag(flag.id).then(refreshFlags);
+        },
+      },
+    ]);
+  const clearAllFlags = () =>
+    Alert.alert('Clear all flags?', `Delete all ${flags.length} flagged violation${flags.length === 1 ? '' : 's'}? This can’t be undone.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Clear all',
+        style: 'destructive',
+        onPress: () => {
+          setFlags([]);
+          clearFlags().then(refreshFlags);
+        },
+      },
+    ]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -2319,12 +2588,24 @@ function MainApp() {
         }}
       />
     );
+  } else if (route === 'flags') {
+    body = (
+      <FlaggedScreen
+        flags={flags}
+        onBack={() => setRoute('home')}
+        onStatus={changeFlagStatus}
+        onDelete={removeFlag}
+        onClearAll={clearAllFlags}
+      />
+    );
   } else if (route === 'result' && check) {
     body = (
       <ResultScreen
         check={check}
         cars={cars}
         onSave={openSave}
+        flagNote={check.mode === 'live' ? flagNote : null}
+        onViewFlags={() => setRoute('flags')}
         onBack={() => setRoute('home')}
         onAnother={() => {
           setPlateText('');
@@ -2343,6 +2624,8 @@ function MainApp() {
         onScan={() => setRoute('scan')}
         onCheck={() => plateText.trim() && runLive(plateText, 'manual')}
         onHelp={() => setTab('guide')}
+        onFlags={() => setRoute('flags')}
+        pendingFlags={flags.filter((f) => f.status === FLAG_STATUS.PENDING).length}
         cars={cars}
       />
     );
@@ -2765,6 +3048,38 @@ function makeStyles() {
     marginTop: 16,
   },
   saveBtn: { flexDirection: 'row', alignItems: 'center', marginTop: 10, alignSelf: 'flex-start' },
+
+  // flagged violations
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: C.red,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: C.bg,
+  },
+  badgeText: { fontSize: 10, color: currentScheme === 'dark' ? C.bg : '#fff', lineHeight: 13 },
+  flagNote: { flexDirection: 'row', alignItems: 'center', marginTop: 12, paddingVertical: 12 },
+  flagDetails: { paddingHorizontal: 16, paddingBottom: 12, gap: 6 },
+  flagDetailRow: { flexDirection: 'row', alignItems: 'center' },
+  flagDetailText: { fontSize: 13, color: C.body, marginLeft: 8, flex: 1 },
+  flagAction: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, marginRight: 16 },
+  clearAll: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 54,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: C.red,
+    marginTop: 20,
+  },
 
   // schedule
   weekRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
