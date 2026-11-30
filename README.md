@@ -7,9 +7,11 @@
 | File | Role |
 |---|---|
 | `DFAEngine.js` | Pure automaton M = (Q, Σ, δ, S0, F). No UI. `runDFA(symbols)` returns final state, verdict, path and trace. |
+| `CodingRules.js` | Preprocessing tables: each city's coding hours (Time symbol `p`/`o`) and the 2026–2027 national holiday calendar (Day symbol `Hol`). |
+| `ApprehensionLog.js` | Rule Compliance Engine (Methodology step 4). No UI. When a live check ends in S_Coding, `addFlag()` logs an Apprehension Flag in AsyncStorage (`platewise.flags.v1`) for ticketing review, at most one per plate per date per coding window. Also `getFlags`, `setFlagStatus`, `deleteFlag`, `clearFlags`. Reviewed on the Flagged screen (flag button on Check plate). |
 | `PlateOCR.js` | Main OCR: Google ML Kit text recognition on the phone. Crops the photo to the scan frame first. |
 | `modules/plate-text-recognizer/` | Local Expo module (Kotlin) wrapping ML Kit's bundled Latin text recognizer. |
-| `App.js` | PlateWise UI (splash, onboarding, check plate, scan, result, schedule, guide) and the preprocessing layer: `standardizeInput()`, day/time → symbol. |
+| `App.js` | PlateWise UI (splash, onboarding, check plate, scan, result, flagged violations, schedule, guide) and the preprocessing layer: `standardizeInput()`, day/time → symbol. |
 | My cars | Named cars saved on the phone (AsyncStorage). The My cars tab shows each car's live coding status (DFA run every 30 s); add, rename, remove. Saved cars also appear as chips on Check plate / Schedule. |
 | `assets/` | PlateWise logo: app icon, adaptive icon, splash, header mark. |
 
