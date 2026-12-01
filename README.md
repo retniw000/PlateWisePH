@@ -4,6 +4,23 @@
 -->
 # PlateWise PH — MMDA Coding DFA Parser (React Native + Expo, Android)
 
+## Download (Android)
+1. On your Android phone, open the latest release:
+   **https://github.com/retniw000/PlateWisePH/releases/latest**
+2. Under **Assets**, tap `PlateWisePH-vX.Y.apk` to download it.
+3. Open the downloaded file. If Android asks, allow your browser or file manager to
+   **Install unknown apps** (Settings → Apps → Special app access → Install unknown apps).
+4. Tap **Install**, then open PlateWise PH.
+
+> **Updating from v1.0:** uninstall the old PlateWise PH first. v1.0 was signed with a
+> different key, so Android won't install v1.1 over it ("App not installed").
+> Saved cars and flags are stored on the phone and are removed with the old app.
+
+Requires Android 7.0 or newer. Plate scanning runs fully offline on the phone.
+
+New releases are built by GitHub Actions (`.github/workflows/release-apk.yml`) whenever a
+version tag is pushed: bump `version` in `app.json`, then `git tag v1.2 && git push origin v1.2`.
+
 | File | Role |
 |---|---|
 | `DFAEngine.js` | Pure automaton M = (Q, Σ, δ, S0, F). No UI. `runDFA(symbols)` returns final state, verdict, path and trace. |
