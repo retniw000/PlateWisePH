@@ -22,9 +22,15 @@ Requires Android 7.0 or newer. Plate scanning runs fully offline on the phone.
 The app has four tabs at the bottom: **Check plate**, **My cars**, **Schedule** and **Guide**.
 On first launch, tap **Get started**.
 
-### Check a plate right now (Check plate tab)
+<table><tr>
+<td align="center" valign="top"><img src="docs/screenshots/onboarding.png" width="230" alt="Welcome screen"><br><sub>First launch</sub></td>
+<td align="center" valign="top"><img src="docs/screenshots/check-plate.png" width="230" alt="Check plate tab"><br><sub>Check plate tab</sub></td>
+<td align="center" valign="top"><img src="docs/screenshots/dark-home.png" width="230" alt="Check plate in dark mode"><br><sub>Dark mode</sub></td>
+</tr></table>
+
+### 1. Check a plate right now (Check plate tab)
 1. Type the plate under **Plate number** (for example `NCA 1231`), or tap **Scan your plate**
-   to read it with the camera (see below).
+   to read it with the camera (see step 2).
 2. Under **Check location**, pick the city you will drive in. Makati codes from 7:00 AM to
    7:00 PM with no window hours; the other cities follow the MMDA schedule
    (7:00–10:00 AM and 5:00–8:00 PM).
@@ -36,7 +42,14 @@ On first launch, tap **Get started**.
 4. Tap **Know why?** to see the reason, **Save this plate** to add it to My cars, or
    **Check another plate** to start over.
 
-### Scan a plate with the camera
+<table><tr>
+<td align="center" valign="top"><img src="docs/screenshots/city-picker.png" width="190" alt="City picker"><br><sub>Pick the city</sub></td>
+<td align="center" valign="top"><img src="docs/screenshots/result-restricted.png" width="190" alt="Restricted result"><br><sub>In coding now</sub></td>
+<td align="center" valign="top"><img src="docs/screenshots/result-know-why.png" width="190" alt="Know why? expanded"><br><sub>Know why?</sub></td>
+<td align="center" valign="top"><img src="docs/screenshots/result-allowed.png" width="190" alt="Allowed result"><br><sub>Allowed</sub></td>
+</tr></table>
+
+### 2. Scan a plate with the camera
 1. Tap **Scan your plate** and tap **Allow camera** the first time. Scanning only works in
    the installed APK, not in Expo Go.
 2. Fit the plate inside the frame and tap the round capture button. The app takes 3 quick
@@ -46,7 +59,12 @@ On first launch, tap **Get started**.
    If the plate was not read, tap **Scan again**, or **Use a photo instead** to pick a photo
    from the gallery.
 
-### My cars
+<table><tr>
+<td align="center" valign="top"><img src="docs/screenshots/scan-aim.png" width="230" alt="Camera with scan frame"><br><sub>Fit the plate in the frame</sub></td>
+<td align="center" valign="top"><img src="docs/screenshots/scan-detected.png" width="230" alt="Plate detected"><br><sub>Plate detected → Confirm & check</sub></td>
+</tr></table>
+
+### 3. My cars
 - Tap **Add a car**, enter a **Car name** and **Plate number** (a photo is optional), then
   **Save car**. You can also tap **Save this plate** on any result.
 - Each car shows its status for today: **In coding now** (with the end time), **Coding day**
@@ -56,7 +74,13 @@ On first launch, tap **Get started**.
 - Tap **Details** for the full result, the pencil to rename, or the trash icon to remove.
   Cars are saved on this phone only.
 
-### Schedule (plan ahead)
+<table><tr>
+<td align="center" valign="top"><img src="docs/screenshots/save-car.png" width="230" alt="Save this car sheet"><br><sub>Save a car</sub></td>
+<td align="center" valign="top"><img src="docs/screenshots/my-cars.png" width="230" alt="My cars list"><br><sub>My cars</sub></td>
+<td align="center" valign="top"><img src="docs/screenshots/dark-my-cars.png" width="230" alt="My cars in dark mode"><br><sub>My cars (dark)</sub></td>
+</tr></table>
+
+### 4. Schedule (plan ahead)
 1. Type a plate or tap one of your saved cars.
 2. **Your coding week** shows which weekday the plate is coded and marks days when coding
    is lifted for a holiday.
@@ -67,19 +91,32 @@ National holidays for 2026–2027 are applied automatically. For Eid'l Fitr, Eid
 local holiday, turn on **Today is a holiday** on the Schedule tab; live checks and My cars
 then treat today as a holiday too.
 
-### Flagged violations
+<table><tr>
+<td align="center" valign="top"><img src="docs/screenshots/schedule-week.png" width="230" alt="Coding week"><br><sub>Your coding week</sub></td>
+<td align="center" valign="top"><img src="docs/screenshots/schedule-time.png" width="230" alt="Check a specific time"><br><sub>Pick a day and time</sub></td>
+<td align="center" valign="top"><img src="docs/screenshots/schedule-result.png" width="230" alt="Scheduled result"><br><sub>Scheduled result</sub></td>
+</tr></table>
+
+### 5. Flagged violations
 Every live check that ends in **Restricted** is logged for review, at most once per plate
 per coding window. Tap **View** on the result, or the flag button at the top of Check plate,
 to open **Flagged violations**. Filter by **Pending**, **Reviewed** or **Dismissed**, and use
 **Mark reviewed**, **Dismiss**, **Move back to pending**, the trash icon or **Clear all**.
 
-### Other settings
+### 6. Guide and settings
 - The moon/sun button at the top switches between light and dark mode; **Guide → Appearance**
   also offers **System**, **Light** and **Dark**.
 - The **?** button and the **Guide** tab explain how number coding works and which digits
   are coded on which day.
 - If the app ever closes unexpectedly, the next launch shows which step it was on. Send that
   message to the developers.
+
+<table><tr>
+<td align="center" valign="top"><img src="docs/screenshots/flagged.png" width="230" alt="Flagged violations"><br><sub>Flagged violations</sub></td>
+<td align="center" valign="top"><img src="docs/screenshots/guide.png" width="230" alt="Guide tab"><br><sub>Guide</sub></td>
+</tr></table>
+
+<sub>Screenshots are from a browser build of the app at phone size, with the clock set to Monday, 7 Dec 2026, 8:30 AM. The scan screenshots use a sample plate image.</sub>
 
 New releases are built by GitHub Actions (`.github/workflows/release-apk.yml`) whenever a
 version tag is pushed: bump `version` in `app.json`, then `git tag v1.2 && git push origin v1.2`.
