@@ -18,6 +18,69 @@
 
 Requires Android 7.0 or newer. Plate scanning runs fully offline on the phone.
 
+## How to use
+The app has four tabs at the bottom: **Check plate**, **My cars**, **Schedule** and **Guide**.
+On first launch, tap **Get started**.
+
+### Check a plate right now (Check plate tab)
+1. Type the plate under **Plate number** (for example `NCA 1231`), or tap **Scan your plate**
+   to read it with the camera (see below).
+2. Under **Check location**, pick the city you will drive in. Makati codes from 7:00 AM to
+   7:00 PM with no window hours; the other cities follow the MMDA schedule
+   (7:00–10:00 AM and 5:00–8:00 PM).
+3. Tap **Check restrictions**. The check uses today's date and the current time:
+   - **Restricted**: the plate is in coding right now. The card shows the restricted hours.
+   - **Allowed**: the plate can be driven now (not its coding day, a window hour, a weekend
+     or a holiday).
+   - **Plate not recognized**: the plate is not 3 letters + 4 digits.
+4. Tap **Know why?** to see the reason, **Save this plate** to add it to My cars, or
+   **Check another plate** to start over.
+
+### Scan a plate with the camera
+1. Tap **Scan your plate** and tap **Allow camera** the first time. Scanning only works in
+   the installed APK, not in Expo Go.
+2. Fit the plate inside the frame and tap the round capture button. The app takes 3 quick
+   photos and reads them on the phone; nothing is uploaded. The lightning button turns on
+   the flash.
+3. Check the plate under **Confirm plate**, fix it if needed, then tap **Confirm & check**.
+   If the plate was not read, tap **Scan again**, or **Use a photo instead** to pick a photo
+   from the gallery.
+
+### My cars
+- Tap **Add a car**, enter a **Car name** and **Plate number** (a photo is optional), then
+  **Save car**. You can also tap **Save this plate** on any result.
+- Each car shows its status for today: **In coding now** (with the end time), **Coding day**
+  (when coding starts again), **No coding today** (with its coding day) or **No coding**
+  on a holiday. The list updates every 30 seconds, and a banner at the top warns you when
+  any saved car is in coding.
+- Tap **Details** for the full result, the pencil to rename, or the trash icon to remove.
+  Cars are saved on this phone only.
+
+### Schedule (plan ahead)
+1. Type a plate or tap one of your saved cars.
+2. **Your coding week** shows which weekday the plate is coded and marks days when coding
+   is lifted for a holiday.
+3. Under **Check a specific time**, pick a **Day**, set the **Time** (or tap a preset such as
+   `10:01 AM`), choose **AM** or **PM**, then tap **Check this time**.
+
+National holidays for 2026–2027 are applied automatically. For Eid'l Fitr, Eid'l Adha or a
+local holiday, turn on **Today is a holiday** on the Schedule tab; live checks and My cars
+then treat today as a holiday too.
+
+### Flagged violations
+Every live check that ends in **Restricted** is logged for review, at most once per plate
+per coding window. Tap **View** on the result, or the flag button at the top of Check plate,
+to open **Flagged violations**. Filter by **Pending**, **Reviewed** or **Dismissed**, and use
+**Mark reviewed**, **Dismiss**, **Move back to pending**, the trash icon or **Clear all**.
+
+### Other settings
+- The moon/sun button at the top switches between light and dark mode; **Guide → Appearance**
+  also offers **System**, **Light** and **Dark**.
+- The **?** button and the **Guide** tab explain how number coding works and which digits
+  are coded on which day.
+- If the app ever closes unexpectedly, the next launch shows which step it was on. Send that
+  message to the developers.
+
 New releases are built by GitHub Actions (`.github/workflows/release-apk.yml`) whenever a
 version tag is pushed: bump `version` in `app.json`, then `git tag v1.2 && git push origin v1.2`.
 
