@@ -70,7 +70,7 @@ import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { BlurTargetView, BlurView } from 'expo-blur';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { ML_KIT_AVAILABLE, recognizeWithMlKit } from './PlateOCR';
+import { ML_KIT_AVAILABLE, recognizeWithMlKit, releaseQuietly } from './PlateOCR';
 import { DAY_SYMBOLS, GROUP_CODING_DAY, VERDICT, runDFA } from './DFAEngine';
 import {
   clockLabel,
@@ -563,12 +563,16 @@ async function storeCarPhoto(asset) {
   if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
   let ctx = ImageManipulator.manipulate(asset.uri);
   if (!asset.width || asset.width > 900) ctx = ctx.resize({ width: 900 });
-  const ref = await ctx.renderAsync();
-  const out = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
+  let out;
   try {
-    ref.release?.();
-  } catch {
-    /* ignore */
+    const ref = await ctx.renderAsync();
+    try {
+      out = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
+    } finally {
+      releaseQuietly(ref);
+    }
+  } finally {
+    releaseQuietly(ctx); // the context keeps its bitmap in native memory until released
   }
   const dest = new File(dir, `car-${Date.now()}-${Math.round(Math.random() * 1e6)}.jpg`);
   await new File(out.uri).move(dest);
@@ -1390,13 +1394,20 @@ function ScanScreen({ onBack, onConfirm }) {
   const [agreement, setAgreement] = useState(null);
   const [step, setStep] = useState('');
 
-  // Leave a crash note while the camera screen is open; clear it when leaving normally.
+  // Crash note: set only while the camera is starting or a photo is being taken or
+  // read, and cleared once that step is done. Sitting idle on this screen leaves no
+  // note, so swiping the app away here (or Android closing it in the background)
+  // is not reported as a crash on the next launch.
+  const cameraOn = !!(permission?.granted && !photo);
   useEffect(() => {
-    markStep('opening the camera');
-    return () => {
-      clearStep();
-    };
-  }, []);
+    if (cameraOn) markStep('opening the camera');
+  }, [cameraOn]);
+  useEffect(
+    () => () => {
+      clearStep(); // leaving the screen normally
+    },
+    []
+  );
 
   const frame = useMemo(() => {
     if (!box) return null;
@@ -1450,7 +1461,7 @@ function ScanScreen({ onBack, onConfirm }) {
       setPhase('notfound');
       Alert.alert('OCR failed', String(e?.message || e));
     } finally {
-      markStep('scan screen open');
+      clearStep(); // reading finished; idle again
     }
   };
 
@@ -1479,6 +1490,7 @@ function ScanScreen({ onBack, onConfirm }) {
       setPhoto(pics[0].uri);
       await runOcr(pics, { boxW: box.w, boxH: box.h, ...frame, pad: 0.15 });
     } catch (e) {
+      clearStep();
       Alert.alert('Camera error', String(e?.message || e));
       setPhase('aim');
     }
@@ -1487,12 +1499,22 @@ function ScanScreen({ onBack, onConfirm }) {
   const fromGallery = async () => {
     if (!ensureEngine()) return;
     await markStep('opening the photo picker');
-    const picked = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.9,
-      allowsEditing: true,
-    });
-    if (picked.canceled || !picked.assets?.length) return;
+    let picked;
+    try {
+      picked = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.9,
+        allowsEditing: true,
+      });
+    } catch (e) {
+      clearStep();
+      Alert.alert('Could not open photos', String(e?.message || e));
+      return;
+    }
+    if (picked.canceled || !picked.assets?.length) {
+      clearStep();
+      return;
+    }
     setPhoto(picked.assets[0].uri);
     await runOcr([picked.assets[0]], null);
   };
@@ -1519,7 +1541,7 @@ function ScanScreen({ onBack, onConfirm }) {
             facing="back"
             enableTorch={torch}
             animateShutter={false}
-            onCameraReady={() => markStep('camera preview running')}
+            onCameraReady={() => clearStep()}
           />
         )}
         {photo && <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} resizeMode="cover" />}

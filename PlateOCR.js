@@ -73,12 +73,29 @@ export async function recognizeWithMlKit(uri, { width, height, crop } = {}) {
   const rect = crop && width && height ? frameToPhotoRect(width, height, crop) : null;
   if (!rect) return { text: await fullText(), fullText };
 
-  const ref = await ImageManipulator.manipulate(uri).crop(rect).renderAsync();
-  const out = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.95 });
+  // Both the context and the rendered image hold bitmaps in native memory until
+  // they are released; JS garbage collection does not free them in time, so a few
+  // scans in a row (3 photos each) could run the phone out of memory.
+  const ctx = ImageManipulator.manipulate(uri).crop(rect);
+  let out;
   try {
-    ref.release?.(); // free the decoded photo right away
-  } catch {
-    /* ignore */
+    const ref = await ctx.renderAsync();
+    try {
+      out = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.95 });
+    } finally {
+      releaseQuietly(ref);
+    }
+  } finally {
+    releaseQuietly(ctx);
   }
   return { text: await extract(out.uri), fullText };
+}
+
+/** Frees a native image object right away (expo-image-manipulator shared objects). */
+export function releaseQuietly(obj) {
+  try {
+    obj?.release?.();
+  } catch {
+    /* already released or not releasable */
+  }
 }
