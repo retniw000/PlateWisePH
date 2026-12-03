@@ -61,6 +61,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
+import { Image as AnimatedImage } from 'expo-image';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
@@ -586,6 +587,9 @@ function deleteCarPhoto(uri) {
 const LOGO_MARK = require('./assets/logo-mark.png');
 const LOGO_FULL = require('./assets/logo-full.png'); // navy wordmark, for light mode
 const LOGO_FULL_DARK = require('./assets/logo-full-dark.png'); // white wordmark, for dark mode
+// Animated logo for the splash: plays once (1.1 s) and holds on the final frame, which matches LOGO_FULL.
+const SPLASH_ANIM = require('./assets/splash-anim.webp');
+const SPLASH_ANIM_DARK = require('./assets/splash-anim-dark.webp');
 
 // ============================================================================
 //  SHARED UI
@@ -860,17 +864,57 @@ function WeekGuide({ highlightDay, restricted }) {
 // ============================================================================
 //  SPLASH + ONBOARDING
 // ============================================================================
-function SplashView() {
+// The native splash is a plain background, so the logo animates in from nothing here.
+// Timeline: logo builds in for 1.1 s, holds, then the splash fades out and onDone fires.
+const SPLASH_HOLD_MS = 1700;
+const SPLASH_FADE_MS = 280;
+
+function SplashView({ onDone }) {
   const { scheme } = useTheme();
+  const dark = scheme === 'dark';
+  const still = reduceMotion; // "reduce motion": show the finished logo, no build-in
+  const fade = useRef(new Animated.Value(1)).current;
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+
+  useEffect(() => {
+    let anim;
+    const t = setTimeout(
+      () => {
+        anim = Animated.timing(fade, {
+          toValue: 0,
+          duration: SPLASH_FADE_MS,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        });
+        anim.start(() => doneRef.current?.());
+      },
+      still ? 900 : SPLASH_HOLD_MS
+    );
+    return () => {
+      clearTimeout(t);
+      anim?.stop();
+    };
+  }, [fade, still]);
+
   return (
-    <View style={[styles.fill, { alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg }]}>
-      <Image
-        source={scheme === 'dark' ? LOGO_FULL_DARK : LOGO_FULL}
-        style={{ width: 230, height: 249 }}
-        resizeMode="contain"
-        accessibilityLabel="PlateWise PH. Plan your travel wisely."
-      />
-    </View>
+    <Animated.View
+      style={[styles.fill, { alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg, opacity: fade }]}
+      accessible
+      accessibilityLabel="PlateWise PH. Plan your travel wisely."
+    >
+      {still ? (
+        <Image source={dark ? LOGO_FULL_DARK : LOGO_FULL} style={{ width: 230, height: 249 }} resizeMode="contain" />
+      ) : (
+        <AnimatedImage
+          source={dark ? SPLASH_ANIM_DARK : SPLASH_ANIM}
+          style={{ width: 230, height: 249 }}
+          contentFit="contain"
+          autoplay
+          transition={0}
+        />
+      )}
+    </Animated.View>
   );
 }
 
@@ -2822,8 +2866,6 @@ export default function App() {
     AsyncStorage.getItem(ONBOARD_KEY)
       .then((v) => setOnboarded(v === '1'))
       .catch(() => setOnboarded(false));
-    const t = setTimeout(() => setSplashDone(true), 1400);
-    return () => clearTimeout(t);
   }, []);
 
   useEffect(() => {
@@ -2837,7 +2879,7 @@ export default function App() {
 
   let screen;
   if (!fontsLoaded) screen = null;
-  else if (!splashDone || onboarded === null) screen = <SplashView />;
+  else if (!splashDone || onboarded === null) screen = <SplashView onDone={() => setSplashDone(true)} />;
   else if (!onboarded) screen = <OnboardingScreen onStart={finishOnboarding} />;
   else
     screen = (
