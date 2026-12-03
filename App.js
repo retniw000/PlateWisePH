@@ -67,7 +67,6 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Directory, File, Paths } from 'expo-file-system';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { BlurTargetView, BlurView } from 'expo-blur';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { ML_KIT_AVAILABLE, recognizeWithMlKit, releaseQuietly } from './PlateOCR';
@@ -390,7 +389,7 @@ function carStatus(plate, now, manualHoliday, city) {
 //  THEME
 // ============================================================================
 // Glass look: cards and chips are translucent over a soft colour wash (GlassBackdrop);
-// the tab bar is real blur (expo-blur). Sheets stay solid so their text never sits on content.
+// the tab bar is a solid navy notched bar. Sheets stay solid so their text never sits on content.
 const LIGHT = {
   bg: '#EEF2F7',
   card: 'rgba(255,255,255,0.62)',
@@ -399,9 +398,6 @@ const LIGHT = {
   blob1: '#7CCFCB',
   blob2: '#9DB8E8',
   blob3: '#F2C6A6',
-  tabFill: 'rgba(255,255,255,0.45)',
-  tabRim: 'rgba(255,255,255,0.9)',
-  tabInactive: '#55667A',
   surfaceAlt: '#F3F6F9',
   rowLine: '#F0F3F6',
   navy: '#152A45',
@@ -439,9 +435,6 @@ const DARK = {
   blob1: '#1F6A6E',
   blob2: '#27477A',
   blob3: '#4A3458',
-  tabFill: 'rgba(16,28,44,0.45)',
-  tabRim: 'rgba(255,255,255,0.14)',
-  tabInactive: '#9AABBE',
   surfaceAlt: '#1C2A3C',
   rowLine: '#1E2D40',
   navy: '#1A3050',
@@ -2318,71 +2311,103 @@ function GuideScreen() {
 // ============================================================================
 //  BOTTOM TABS
 // ============================================================================
-function TabBar({ tab, onTab, blurTarget }) {
+// Notched bar: the active tab's icon floats in a teal circle that sits in a
+// curved notch cut into the navy bar; both slide to the tapped tab.
+const TAB_H = 64; // bar height
+const TAB_R = 27; // radius of the floating circle
+const NOTCH_W = 58; // half-width of the notch at the bar's top edge
+const NOTCH_D = 36; // depth of the notch
+const TAB_LIFT = 30; // room above the bar for the circle
+
+/** Bar outline with the notch centred at x = cx (drawn wide, then slid under the bar's clipped window). */
+function notchedBarPath(width, cx) {
+  return [
+    'M0 0',
+    `H${cx - NOTCH_W}`,
+    `C${cx - NOTCH_W + 20} 0 ${cx - TAB_R - 6} ${NOTCH_D} ${cx} ${NOTCH_D}`,
+    `C${cx + TAB_R + 6} ${NOTCH_D} ${cx + NOTCH_W - 20} 0 ${cx + NOTCH_W} 0`,
+    `H${width}V${TAB_H}H0Z`,
+  ].join(' ');
+}
+
+const TABS = [
+  ['check', 'Check plate', (c) => <MaterialCommunityIcons name="car-outline" size={24} color={c} />],
+  ['cars', 'My cars', (c) => <MaterialCommunityIcons name="car-multiple" size={23} color={c} />],
+  ['schedule', 'Schedule', (c) => <Feather name="calendar" size={22} color={c} />],
+  ['guide', 'Guide', (c) => <Feather name="help-circle" size={22} color={c} />],
+];
+
+function TabBar({ tab, onTab }) {
   const insets = useSafeAreaInsets();
-  const { scheme } = useTheme();
-  // Where each tab's icon sits, measured on layout, so one teal pill can slide between them.
-  const [slots, setSlots] = useState({});
-  const pillX = useRef(new Animated.Value(0)).current;
+  const [barW, setBarW] = useState(0);
+  const notchX = useRef(new Animated.Value(0)).current; // centre of the notch, in bar coordinates
+  const pop = useRef(new Animated.Value(1)).current;
   const placed = useRef(false);
-  const target = slots[tab];
+  const index = Math.max(0, TABS.findIndex(([key]) => key === tab));
+  const active = TABS[index];
+
   useEffect(() => {
-    if (!target) return;
-    const x = target.x + (target.w - 54) / 2;
+    if (!barW) return;
+    const cx = ((index + 0.5) * barW) / TABS.length;
     if (!placed.current || reduceMotion) {
-      pillX.setValue(x);
+      notchX.setValue(cx);
       placed.current = true;
-    } else {
-      Animated.spring(pillX, { toValue: x, speed: 16, bounciness: 7, useNativeDriver: true }).start();
+      return;
     }
-  }, [target, pillX]);
-  const tabs = [
-    ['check', 'Check plate', (c) => <MaterialCommunityIcons name="car-outline" size={24} color={c} />],
-    ['cars', 'My cars', (c) => <MaterialCommunityIcons name="car-multiple" size={23} color={c} />],
-    ['schedule', 'Schedule', (c) => <Feather name="calendar" size={22} color={c} />],
-    ['guide', 'Guide', (c) => <Feather name="help-circle" size={22} color={c} />],
-  ];
+    pop.setValue(0.6);
+    Animated.parallel([
+      Animated.spring(notchX, { toValue: cx, speed: 14, bounciness: 6, useNativeDriver: true }),
+      Animated.spring(pop, { toValue: 1, speed: 12, bounciness: 10, useNativeDriver: true }),
+    ]).start();
+  }, [index, barW, notchX, pop]);
+
   return (
     <View pointerEvents="box-none" style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-      <View style={styles.tabBar}>
-        {/* Frosted glass: real blur of the screen behind, plus a thin tint for legibility. */}
-        <BlurView
-          pointerEvents="none"
-          intensity={70}
-          tint={scheme === 'dark' ? 'dark' : 'light'}
-          blurMethod="dimezisBlurViewSdk31Plus"
-          blurTarget={blurTarget}
-          style={StyleSheet.absoluteFill}
-        />
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: C.tabFill }]} />
-        {!!target && (
+      <View style={styles.tabBar} onLayout={(e) => setBarW(e.nativeEvent.layout.width)}>
+        {barW > 0 && (
           <Animated.View
             pointerEvents="none"
-            style={[styles.tabIcon, styles.tabPill, { top: target.y, transform: [{ translateX: pillX }] }]}
-          />
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              width: barW * 3,
+              height: TAB_H,
+              transform: [{ translateX: Animated.subtract(notchX, barW * 1.5) }],
+            }}
+          >
+            <Svg width={barW * 3} height={TAB_H}>
+              <Path d={notchedBarPath(barW * 3, barW * 1.5)} fill={C.nav} />
+            </Svg>
+          </Animated.View>
         )}
-        {tabs.map(([key, label, icon]) => {
+        {TABS.map(([key, label, icon]) => {
           const on = tab === key;
           return (
             <Pressable
               key={key}
               onPress={() => onTab(key)}
-              onLayout={(e) => {
-                const { x, y, width } = e.nativeEvent.layout;
-                setSlots((s) => ({ ...s, [key]: { x, y, w: width } }));
-              }}
               style={styles.tabItem}
               accessibilityRole="tab"
+              accessibilityLabel={label}
               accessibilityState={{ selected: on }}
             >
-              <View style={[styles.tabIcon, on && !target && { backgroundColor: C.teal }]}>{icon(on ? '#fff' : C.tabInactive)}</View>
-              <T w={on ? 's' : 'm'} style={{ fontSize: 11, color: on ? C.teal : C.tabInactive, marginTop: 4 }} numberOfLines={1}>
+              <View style={[styles.tabIcon, on && { opacity: 0 }]}>{icon(C.navMuted)}</View>
+              <T w={on ? 's' : 'm'} style={[styles.tabLabel, on && styles.tabLabelOn]} numberOfLines={1}>
                 {label}
               </T>
             </Pressable>
           );
         })}
       </View>
+      {barW > 0 && (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.tabBubble, { transform: [{ translateX: Animated.subtract(notchX, TAB_R) }, { scale: pop }] }]}
+        >
+          {active[2]('#fff')}
+        </Animated.View>
+      )}
     </View>
   );
 }
@@ -2392,7 +2417,6 @@ function TabBar({ tab, onTab, blurTarget }) {
 // ============================================================================
 function MainApp() {
   const insets = useSafeAreaInsets();
-  const blurTarget = useRef(null); // what the glass tab bar blurs (Android needs an explicit target)
   const [tab, setTab] = useState('check');
   const [route, setRoute] = useState('home'); // home | scan | result | flags
   const [plateText, setPlateText] = useState('');
@@ -2656,14 +2680,13 @@ function MainApp() {
   return (
     <View style={styles.fill}>
       {/* Screens scroll underneath the floating tab bar, which blurs them. */}
-      <BlurTargetView ref={blurTarget} style={styles.fill}>
+      <View style={styles.fill}>
         <GlassBackdrop />
         <FadeIn key={`${tab}:${route}`} from={10} duration={260} style={[styles.fill, { paddingTop: insets.top }]}>
           {body}
         </FadeIn>
-      </BlurTargetView>
+      </View>
       <TabBar
-        blurTarget={blurTarget}
         tab={tab}
         onTab={(t) => {
           if (t === 'check' && (tab === 'check' || route === 'scan')) setRoute('home'); // re-tap returns home
@@ -3117,18 +3140,27 @@ function makeStyles() {
   guideLine: { fontSize: 13, color: C.body, lineHeight: 19 },
 
   // tabs
-  tabBarWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingTop: 6 },
-  tabBar: {
-    flexDirection: 'row',
-    borderRadius: 30,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: C.tabRim,
-    paddingVertical: 9,
-    paddingHorizontal: 4,
+  tabBarWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingTop: TAB_LIFT },
+  tabBar: { flexDirection: 'row', height: TAB_H, borderRadius: 24, overflow: 'hidden' },
+  tabItem: { flex: 1, alignItems: 'center', paddingTop: 11 },
+  tabIcon: { height: 26, alignItems: 'center', justifyContent: 'center' },
+  tabLabel: { fontSize: 11, color: C.navMuted, marginTop: 5 },
+  tabLabelOn: { color: '#fff' },
+  tabBubble: {
+    position: 'absolute',
+    left: 14,
+    top: TAB_LIFT + 1 - TAB_R,
+    width: TAB_R * 2,
+    height: TAB_R * 2,
+    borderRadius: TAB_R,
+    backgroundColor: C.teal,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 6,
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
   },
-  tabItem: { flex: 1, alignItems: 'center' },
-  tabIcon: { width: 54, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  tabPill: { position: 'absolute', left: 0, backgroundColor: C.teal },
   });
 }
