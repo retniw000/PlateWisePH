@@ -67,7 +67,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Directory, File, Paths } from 'expo-file-system';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { ML_KIT_AVAILABLE, recognizeWithMlKit, releaseQuietly } from './PlateOCR';
@@ -396,9 +396,6 @@ const LIGHT = {
   card: 'rgba(255,255,255,0.62)',
   cardLine: 'rgba(255,255,255,0.95)',
   sheet: '#FFFFFF',
-  blob1: '#7CCFCB',
-  blob2: '#9DB8E8',
-  blob3: '#F2C6A6',
   surfaceAlt: '#F3F6F9',
   rowLine: '#F0F3F6',
   navy: '#152A45',
@@ -433,9 +430,6 @@ const DARK = {
   card: 'rgba(30,46,66,0.55)',
   cardLine: 'rgba(255,255,255,0.10)',
   sheet: '#142131',
-  blob1: '#1F6A6E',
-  blob2: '#27477A',
-  blob3: '#4A3458',
   surfaceAlt: '#1C2A3C',
   rowLine: '#1E2D40',
   navy: '#1A3050',
@@ -648,25 +642,28 @@ function Card({ style, children }) {
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
-/** Full-screen soft colour wash behind the translucent glass surfaces. */
+/** Background behind every screen: faint roads with dashed lane lines, the same motif as the onboarding card. */
 function GlassBackdrop() {
-  const blob = (id, color, opacity) => (
-    <RadialGradient id={id} cx="50%" cy="50%" r="50%">
-      <Stop offset="0" stopColor={color} stopOpacity={opacity} />
-      <Stop offset="1" stopColor={color} stopOpacity={0} />
-    </RadialGradient>
-  );
+  const { scheme } = useTheme();
+  const dark = scheme === 'dark';
+  const road = dark ? '#FFFFFF' : C.navy;
+  const roadOp = dark ? 0.035 : 0.045;
+  const lane = C.tealLine;
+  const laneOp = dark ? 0.22 : 0.2;
+  const roads = [
+    { d: 'M430 70 C 300 120, 250 230, 120 270 S -40 330, -60 420', w: 46 },
+    { d: 'M-40 640 C 80 600, 170 650, 250 740 S 380 880, 460 860', w: 40 },
+    { d: 'M300 -40 C 290 120, 330 300, 450 420', w: 26 },
+  ];
   return (
-    <Svg style={StyleSheet.absoluteFill} pointerEvents="none" width="100%" height="100%" viewBox="0 0 100 200" preserveAspectRatio="none">
-      <Defs>
-        {blob('gb1', C.blob1, 0.55)}
-        {blob('gb2', C.blob2, 0.5)}
-        {blob('gb3', C.blob3, 0.4)}
-      </Defs>
-      <Rect x="0" y="0" width="100" height="200" fill={C.bg} />
-      <Rect x="-40" y="-30" width="110" height="110" fill="url(#gb1)" />
-      <Rect x="35" y="40" width="100" height="110" fill="url(#gb2)" />
-      <Rect x="-35" y="120" width="105" height="105" fill="url(#gb3)" />
+    <Svg style={StyleSheet.absoluteFill} pointerEvents="none" width="100%" height="100%" viewBox="0 0 400 880" preserveAspectRatio="xMidYMid slice">
+      <Rect x="-100" y="-100" width="600" height="1080" fill={C.bg} />
+      {roads.map((r, i) => (
+        <Path key={`r${i}`} d={r.d} stroke={road} strokeOpacity={roadOp} strokeWidth={r.w} strokeLinecap="round" fill="none" />
+      ))}
+      {roads.map((r, i) => (
+        <Path key={`l${i}`} d={r.d} stroke={lane} strokeOpacity={laneOp} strokeWidth={1.6} strokeDasharray="9 11" fill="none" />
+      ))}
     </Svg>
   );
 }
@@ -849,7 +846,7 @@ function WeekGuide({ highlightDay, restricted }) {
         return (
           <View key={d} style={[styles.weekCell, on && { backgroundColor: restricted ? C.redBg : C.tealSoft }]}>
             <T w="s" style={[styles.weekDay, on && { color: restricted ? C.red : C.teal }]}>
-              {d.toUpperCase()}
+              {d}
             </T>
             <T w="s" style={[styles.weekEnd, on && { color: restricted ? C.red : C.teal }]}>
               {DAY_ENDINGS[d]}
@@ -950,9 +947,9 @@ function OnboardingScreen({ onStart }) {
           </PopIn>
           <FadeIn delay={260}>
             <T w="b" style={[styles.h1, { marginTop: 30 }]}>
-              Know your coding.{'\n'}Plan your drive.
+              Is your car coding today?
             </T>
-            <T style={styles.sub}>Scan or type your plate to see when you can drive.</T>
+            <T style={styles.sub}>Scan or type a plate and PlateWise checks it against the MMDA number coding schedule.</T>
           </FadeIn>
         </View>
         <FadeIn delay={400}>
@@ -974,7 +971,7 @@ function SavedPlates({ cars, current, onPick, title = 'My cars' }) {
   return (
     <View style={{ marginTop: 16 }}>
       <T w="s" style={styles.tinyLabel}>
-        {title.toUpperCase()}
+        {title}
       </T>
       <View style={[styles.wrap, { marginTop: 8 }]}>
         {cars.map((car) => {
@@ -1082,7 +1079,7 @@ function CarEditor({ editor, cars, onClose, onSubmit }) {
           )}
 
           <T w="s" style={[styles.tinyLabel, { marginTop: 18 }]}>
-            CAR NAME
+            Car name
           </T>
           <TextInput
             value={name}
@@ -1096,7 +1093,7 @@ function CarEditor({ editor, cars, onClose, onSubmit }) {
           />
 
           <T w="s" style={[styles.tinyLabel, { marginTop: 14 }]}>
-            PLATE NUMBER
+            Plate number
           </T>
           {plateEditable ? (
             <TextInput
@@ -1216,7 +1213,7 @@ function MyCarsScreen({ cars, holiday, city, onAdd, onRename, onDelete, onCheck 
     <ScrollView contentContainerStyle={styles.page}>
       <Brand />
       <T w="b" style={[styles.h1, { marginTop: 26 }]}>
-        My cars.
+        My cars
       </T>
 
       {cars.length > 0 && (
@@ -1324,7 +1321,7 @@ function HomeScreen({ plateText, setPlateText, city, onPickCity, onScan, onCheck
       </View>
 
       <T w="b" style={[styles.h1, { marginTop: 26 }]}>
-        Your plate.{'\n'}Your travel plan.
+        Check a plate
       </T>
 
       <PressScale onPress={onScan} style={({ pressed }) => [styles.scanCard, pressed && { opacity: 0.94 }]}>
@@ -1370,7 +1367,7 @@ function HomeScreen({ plateText, setPlateText, city, onPickCity, onScan, onCheck
         <Feather name="map-pin" size={22} color={C.teal} />
         <View style={{ flex: 1, marginLeft: 14 }}>
           <T w="s" style={styles.tinyLabel}>
-            CHECK LOCATION
+            Location
           </T>
           <T w="m" style={{ fontSize: 15, marginTop: 2 }}>
             {city}, Metro Manila
@@ -1587,7 +1584,7 @@ function ScanScreen({ onBack, onConfirm }) {
         <View style={styles.camTop}>
           <View style={styles.camPill}>
             <T w="b" style={styles.camPillText}>
-              {photo ? 'CAPTURED PHOTO' : ML_KIT_AVAILABLE ? 'LIVE CAMERA' : 'SCANNING UNAVAILABLE'}
+              {photo ? 'Captured photo' : ML_KIT_AVAILABLE ? 'Live camera' : 'Scanning unavailable'}
             </T>
           </View>
           {granted && !photo && (
@@ -1833,17 +1830,17 @@ function ResultScreen({ check, onBack, onAnother, cars, onSave, flagNote, onView
     Animated.timing(chevron, { toValue: why ? 0 : 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     setWhy((w) => !w);
   };
-  const dayText = `${DAY_NAME[check.day].toUpperCase()}${check.holiday ? ' (HOLIDAY)' : ''}, ${check.timeLabel}`;
+  const dayText = `${DAY_NAME[check.day]}${check.holiday ? ' (holiday)' : ''}, ${check.timeLabel}`;
   return (
     <ScrollView contentContainerStyle={styles.page}>
       <ScreenHeader title="Coding result" onBack={onBack} />
-      <T w="s" style={[styles.tinyLabel, { marginTop: 22, fontSize: 11 }]}>
-        {check.mode === 'live' ? 'CHECKED NOW' : 'SCHEDULED CHECK'} · {dayText}
+      <T w="s" style={[styles.tinyLabel, { marginTop: 22 }]}>
+        {check.mode === 'live' ? 'Checked now' : 'Scheduled check'} · {dayText}
       </T>
 
-      <Card style={[styles.rowBetween, { marginTop: 12 }]}>
+      <View style={[styles.rowBetween, styles.plateHead]}>
         <View style={{ flex: 1 }}>
-          <T w="b" style={{ fontSize: 26, letterSpacing: 0.3 }} numberOfLines={1}>
+          <T w="b" style={{ fontSize: 34, letterSpacing: 0.3 }} numberOfLines={1}>
             {check.plateDisplay}
           </T>
           {check.valid && (
@@ -1857,13 +1854,13 @@ function ResultScreen({ check, onBack, onAnother, cars, onSave, flagNote, onView
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <T w="s" style={styles.tinyLabel}>
-            LAST DIGIT
+            Last digit
           </T>
-          <T w="b" style={{ fontSize: 26, color: C.teal, marginTop: 2 }}>
+          <T w="b" style={{ fontSize: 34, color: C.teal, marginTop: 0 }}>
             {check.lastDigit}
           </T>
         </View>
-      </Card>
+      </View>
 
       <PopIn delay={140} style={[styles.statusCard, { backgroundColor: st.bg }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -1883,8 +1880,8 @@ function ResultScreen({ check, onBack, onAnother, cars, onSave, flagNote, onView
         {st.hours && (
           <>
             <View style={[styles.statusRule, { backgroundColor: st.fg }]} />
-            <T w="b" style={{ fontSize: 11, letterSpacing: 0.8, color: st.fg }}>
-              RESTRICTED HOURS
+            <T w="s" style={{ fontSize: 13, color: st.fg }}>
+              Restricted hours
             </T>
             <RestrictedHours color={st.fg} city={check.city} />
           </>
@@ -1894,7 +1891,7 @@ function ResultScreen({ check, onBack, onAnother, cars, onSave, flagNote, onView
       {st.kind === 'restricted' && <FlagNote note={flagNote} onView={onViewFlags} />}
 
       {st.kind !== 'invalid' && (
-        <FadeIn delay={280} style={[styles.card, styles.whyCard]}>
+        <FadeIn delay={280} style={styles.whyCard}>
           <Pressable
             onPress={toggleWhy}
             style={styles.whyHead}
@@ -1915,7 +1912,7 @@ function ResultScreen({ check, onBack, onAnother, cars, onSave, flagNote, onView
               <T style={styles.guideLine}>{whyText(check, st)}</T>
 
               <T w="s" style={[styles.tinyLabel, { marginTop: 18, marginBottom: 8 }]}>
-                PLATE ENDINGS BY DAY
+                Plate endings by day
               </T>
               <WeekGuide highlightDay={check.result.codingDay} restricted={st.kind === 'restricted'} />
 
@@ -2129,7 +2126,7 @@ function ScheduleScreen({ plateText, setPlateText, holiday, setHoliday, onRunSch
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <Brand />
       <T w="b" style={[styles.h1, { marginTop: 26 }]}>
-        Your coding week.
+        Coding schedule
       </T>
       <T style={styles.sub}>
         {group ? `Coding every ${DAY_NAME[codingDay]}.` : 'Enter a plate.'}
@@ -2167,8 +2164,8 @@ function ScheduleScreen({ plateText, setPlateText, holiday, setHoliday, onRunSch
                 </T>
                 {isToday && (
                   <View style={styles.todayPill}>
-                    <T w="b" style={{ fontSize: 9, color: C.teal }}>
-                      TODAY
+                    <T w="b" style={{ fontSize: 11, color: C.teal }}>
+                      Today
                     </T>
                   </View>
                 )}
@@ -2219,7 +2216,7 @@ function ScheduleScreen({ plateText, setPlateText, holiday, setHoliday, onRunSch
       </T>
       <Card style={{ marginTop: 12 }}>
         <T w="s" style={styles.tinyLabel}>
-          DAY
+          Day
         </T>
         <View style={[styles.wrap, { marginTop: 8 }]}>
           {DAY_SYMBOLS.map((d) => (
@@ -2227,7 +2224,7 @@ function ScheduleScreen({ plateText, setPlateText, holiday, setHoliday, onRunSch
           ))}
         </View>
         <T w="s" style={[styles.tinyLabel, { marginTop: 16 }]}>
-          TIME
+          Time
         </T>
         <View style={[styles.wrap, { marginTop: 8, alignItems: 'center' }]}>
           <Stepper value={String(hour12)} onMinus={() => setHour12((h) => ((h + 10) % 12) + 1)} onPlus={() => setHour12((h) => (h % 12) + 1)} />
@@ -2287,16 +2284,16 @@ function AppearanceCard() {
     ['dark', 'Dark'],
   ];
   return (
-    <Card style={{ marginTop: 22 }}>
-      <T w="s" style={{ fontSize: 15 }}>
+    <View style={[styles.rowBetween, styles.sectionRule, { marginTop: 26, paddingTop: 18 }]}>
+      <T w="s" style={{ fontSize: 16 }}>
         Appearance
       </T>
-      <View style={[styles.wrap, { marginTop: 12 }]}>
+      <View style={[styles.wrap, { gap: 6 }]}>
         {options.map(([key, label]) => (
           <Chip key={key} label={label} active={mode === key} onPress={() => setMode(key)} />
         ))}
       </View>
-    </Card>
+    </View>
   );
 }
 
@@ -2308,37 +2305,41 @@ function GuideScreen() {
         <ThemeToggle />
       </View>
       <T w="b" style={[styles.h1, { marginTop: 26 }]}>
-        How coding works.
+        How coding works
       </T>
       <T style={styles.sub}>Your plate’s last digit sets your coding day.</T>
 
-      <Card style={{ marginTop: 18 }}>
+      <View style={[styles.accentBlock, { marginTop: 22 }]}>
         <T w="s" style={styles.tinyLabel}>
-          RESTRICTED HOURS · WEEKDAYS
+          Restricted hours, Monday to Friday
         </T>
         <RestrictedHours color={C.ink} />
-      </Card>
+      </View>
 
-      <T w="b" style={{ fontSize: 18, marginTop: 22, marginBottom: 10 }}>
+      <T w="b" style={styles.sectionTitle}>
         Which day is yours?
       </T>
       <WeekGuide highlightDay={null} />
 
-      <Card style={{ marginTop: 14, gap: 10 }}>
-        <T w="s" style={{ fontSize: 15 }}>
-          When coding doesn’t apply
-        </T>
-        <T style={styles.guideLine}>• Weekends</T>
-        <T style={styles.guideLine}>• Regular and special non-working holidays (detected automatically, 2026–2027)</T>
-        <T style={styles.guideLine}>• Outside 7–10 AM and 5–8 PM</T>
-        <T style={styles.guideLine}>• In Makati: outside 7 AM–7 PM (no window hours)</T>
-      </Card>
+      <T w="b" style={styles.sectionTitle}>
+        When coding doesn’t apply
+      </T>
+      {[
+        'Weekends',
+        'Regular and special non-working holidays (detected automatically, 2026–2027)',
+        'Outside 7–10 AM and 5–8 PM',
+        'In Makati: outside 7 AM–7 PM (no window hours)',
+      ].map((line, i) => (
+        <View key={line} style={[styles.listRow, i === 0 && { borderTopWidth: 1, borderTopColor: C.line }]}>
+          <T style={[styles.guideLine, { fontSize: 14 }]}>{line}</T>
+        </View>
+      ))}
 
       <AppearanceCard />
 
       <Card style={{ marginTop: 22, backgroundColor: C.navy, borderColor: C.navy }}>
-        <T w="b" style={{ fontSize: 10, color: C.scan, letterSpacing: 1 }}>
-          COSC 302 · AUTOMATA AND LANGUAGE THEORY
+        <T w="s" style={{ fontSize: 12, color: C.scan }}>
+          COSC 302 · Automata and Language Theory
         </T>
         <T w="s" style={{ color: '#fff', fontSize: 15, marginTop: 8 }}>
           Group 12 · BSCS 3-5
@@ -2912,7 +2913,7 @@ function makeStyles() {
   iconBtn: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: C.card,
@@ -2929,15 +2930,15 @@ function makeStyles() {
   sub: { fontSize: 14, color: C.muted, marginTop: 10, lineHeight: 20 },
   helper: { fontSize: 12, color: C.muted, marginTop: 8 },
   footnote: { fontSize: 11, color: C.muted, lineHeight: 17 },
-  tinyLabel: { fontSize: 10, color: C.muted, letterSpacing: 0.8 },
+  tinyLabel: { fontSize: 13, color: C.muted },
   fieldLabel: { fontSize: 14, marginBottom: 10 },
   link: { fontSize: 13, color: C.teal },
 
-  card: { backgroundColor: C.card, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: C.cardLine },
+  card: { backgroundColor: C.card, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: C.cardLine },
 
   primaryBtn: {
     height: 56,
-    borderRadius: 28,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.28)', // glass rim
     backgroundColor: C.teal,
@@ -2951,7 +2952,7 @@ function makeStyles() {
   screenHeader: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
 
   // hero / onboarding
-  heroCard: { backgroundColor: C.navy, borderRadius: 24, overflow: 'hidden', padding: 18 },
+  heroCard: { backgroundColor: C.navy, borderRadius: 18, overflow: 'hidden', padding: 18 },
   heroCenter: { alignItems: 'center', justifyContent: 'center' },
   heroFrame: { padding: 16, alignItems: 'center', justifyContent: 'center' },
   plate: {
@@ -2973,7 +2974,7 @@ function makeStyles() {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: C.navy,
-    borderRadius: 26,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.14)', // glass rim
     padding: 18,
@@ -3004,7 +3005,7 @@ function makeStyles() {
 
   // sheet
   sheetBackdrop: { flex: 1, backgroundColor: C.backdrop },
-  sheet: { backgroundColor: C.sheet, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 10 },
+  sheet: { backgroundColor: C.sheet, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 10 },
   sheetHandle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.line, marginBottom: 14 },
   sheetRow: {
     flexDirection: 'row',
@@ -3016,7 +3017,7 @@ function makeStyles() {
   },
 
   // scan
-  cameraCard: { height: 310, borderRadius: 24, backgroundColor: C.navy, overflow: 'hidden', marginTop: 20 },
+  cameraCard: { height: 310, borderRadius: 18, backgroundColor: C.navy, overflow: 'hidden', marginTop: 20 },
   camTop: {
     position: 'absolute',
     top: 14,
@@ -3027,8 +3028,8 @@ function makeStyles() {
     alignItems: 'center',
     zIndex: 2,
   },
-  camPill: { backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  camPillText: { fontSize: 10, color: '#E3EAF2', letterSpacing: 0.6 },
+  camPill: { backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
+  camPillText: { fontSize: 12, color: '#E3EAF2' },
   camPermission: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 30 },
   camAllow: { marginTop: 16, backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 18, paddingVertical: 10 },
   frameBox: { position: 'absolute' },
@@ -3050,7 +3051,7 @@ function makeStyles() {
   shutterInner: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff' },
 
   // result
-  statusCard: { borderRadius: 18, padding: 18, marginTop: 14 },
+  statusCard: { borderRadius: 14, padding: 18, marginTop: 14 },
   statusRule: { height: 1, opacity: 0.18, marginVertical: 14 },
   hoursRow: { flexDirection: 'row', marginTop: 8 },
   hoursTime: { fontSize: 19 },
@@ -3064,18 +3065,19 @@ function makeStyles() {
     borderColor: C.cardLine,
   },
   weekCell: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 12 },
-  weekDay: { fontSize: 11, color: C.muted, letterSpacing: 0.5 },
+  weekDay: { fontSize: 12, color: C.muted },
   weekEnd: { fontSize: 15, color: C.ink, marginTop: 6 },
-  whyCard: { marginTop: 14, padding: 0, overflow: 'hidden' },
-  whyHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 15 },
-  whyBody: { paddingHorizontal: 16, paddingBottom: 16, borderTopWidth: 1, borderTopColor: C.rowLine, paddingTop: 14 },
+  whyCard: { marginTop: 18, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.line, overflow: 'hidden' },
+  whyHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, paddingVertical: 15 },
+  whyBody: { paddingHorizontal: 2, paddingBottom: 18, paddingTop: 2 },
+  plateHead: { marginTop: 8, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: C.line },
 
 
   // saved plates
   savedChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 999,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: C.line,
     backgroundColor: C.card,
@@ -3111,7 +3113,7 @@ function makeStyles() {
     borderStyle: 'dashed',
     marginTop: 16,
   },
-  statusPill: { flexDirection: 'row', alignItems: 'center', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
+  statusPill: { flexDirection: 'row', alignItems: 'center', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
   carFoot: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -3174,12 +3176,16 @@ function makeStyles() {
   stepper: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 12, overflow: 'hidden' },
   stepBtn: { paddingHorizontal: 12, paddingVertical: 9, backgroundColor: C.surfaceAlt },
   stepValue: { minWidth: 38, textAlign: 'center', fontSize: 17 },
-  chip: { paddingVertical: 8, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: C.line, backgroundColor: C.card },
+  chip: { paddingVertical: 8, paddingHorizontal: 13, borderRadius: 10, borderWidth: 1, borderColor: C.line, backgroundColor: C.card },
   chipActive: { backgroundColor: C.teal, borderColor: C.teal },
   chipText: { fontSize: 13, color: C.ink },
 
   // guide
   guideLine: { fontSize: 13, color: C.body, lineHeight: 19 },
+  sectionTitle: { fontSize: 18, marginTop: 28, marginBottom: 10, color: C.ink },
+  sectionRule: { borderTopWidth: 1, borderTopColor: C.line },
+  listRow: { paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: C.line },
+  accentBlock: { borderLeftWidth: 3, borderLeftColor: C.teal, paddingLeft: 14, paddingVertical: 2 },
 
   // tabs
   tabBarWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingTop: TAB_LIFT },
