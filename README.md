@@ -123,7 +123,7 @@ version tag is pushed: bump `version` in `app.json`, then `git tag v1.2 && git p
 
 | File | Role |
 |---|---|
-| `DFAEngine.js` | Pure automaton M = (Q, Σ, δ, S0, F). No UI. `runDFA(symbols)` returns final state, verdict, path and trace. |
+| `DFAEngine.js` | Pure automaton M = (Q, Σ, δ, S0, F). No UI. `runDFA(symbols)` returns `accepted`, `finalState`, `verdict`, `path` and `codingDay`. |
 | `CodingRules.js` | Preprocessing tables: each city's coding hours (Time symbol `p`/`o`) and the 2026–2027 national holiday calendar (Day symbol `Hol`). |
 | `ApprehensionLog.js` | Rule Compliance Engine (Methodology step 4). No UI. When a live check ends in S_Coding, `addFlag()` logs an Apprehension Flag in AsyncStorage (`platewise.flags.v1`) for ticketing review, at most one per plate per date per coding window. Also `getFlags`, `setFlagStatus`, `deleteFlag`, `clearFlags`. Reviewed on the Flagged screen (flag button on Check plate). |
 | `PlateOCR.js` | Main OCR: Google ML Kit text recognition on the phone. Crops the photo to the scan frame first. |
