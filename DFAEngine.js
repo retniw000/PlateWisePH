@@ -1,36 +1,3 @@
-/**
- * ============================================================================
- *  DFAEngine.js — Deterministic Finite Automaton for MMDA Number Coding Rules
- * ============================================================================
- *  Project : Design and Verification of a Regular Language Parser for
- *            MMDA Coding Rules Using Finite State Automata
- *  Course  : COSC 302 – Automata and Language Theory
- *  Group 12
- *
- *  Description:
- *    Pure automata layer. No UI, no OCR, no clock — it only receives an
- *    already-standardized array of input symbols and steps through the
- *    transition function δ one symbol at a time, exactly as in Figure 1
- *    (State diagram of M) of the proposal.
- *
- *  Formal definition  M = (Q, Σ, δ, q0, F)
- *    Q  = { S0, S1, S2, S3, S4, S5, S6, G1, G2, G3, G4, G5, SR, SN, SC, SA, SX }
- *    Σ  = L ∪ D ∪ Day ∪ Time
- *         L    = { A, B, ..., Z }                       (any letter)
- *         D    = { 0, 1, ..., 9 }                       (any digit)
- *         Day  = { Mon, Tue, Wed, Thu, Fri, Sat, Sun, Hol }  (one symbol each)
- *         Time = { p, o }   p = inside the city's coding hours, o = otherwise
- *                           (MMDA: 7:00–10:00 a.m. or 5:00–8:00 p.m.; Makati: 7:00 a.m.–7:00 p.m.)
- *         The city and holiday calendar only choose which Day/Time symbol is fed in
- *         (CodingRules.js, preprocessing). They never change Q, Σ or δ.
- *    q0 = S0
- *    F  = { SC, SA }        SC = S_Coding, SA = S_Allowed
- *    SX = trap state (every undrawn transition in Figure 1 goes here)
- *
- *  Accepted strings look like:   L L L D D D D Day Time
- *    e.g.  [A, B, C, 1, 2, 3, 4, Thu, p]
- * ============================================================================
- */
 
 // ---------------------------------------------------------------------------
 // States (Q)
