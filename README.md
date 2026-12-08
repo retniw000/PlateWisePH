@@ -128,7 +128,11 @@ version tag is pushed: bump `version` in `app.json`, then `git tag v1.2 && git p
 | `ApprehensionLog.js` | Rule Compliance Engine (Methodology step 4). No UI. When a live check ends in S_Coding, `addFlag()` logs an Apprehension Flag in AsyncStorage (`platewise.flags.v1`) for ticketing review, at most one per plate per date per coding window. Also `getFlags`, `setFlagStatus`, `deleteFlag`, `clearFlags`. Reviewed on the Flagged screen (flag button on Check plate). |
 | `PlateOCR.js` | Main OCR: Google ML Kit text recognition on the phone. Crops the photo to the scan frame first. |
 | `modules/plate-text-recognizer/` | Local Expo module (Kotlin) wrapping ML Kit's bundled Latin text recognizer. |
-| `App.js` | PlateWise UI (splash, onboarding, check plate, scan, result, flagged violations, schedule, guide) and the preprocessing layer: `standardizeInput()`, day/time → symbol. |
+| `App.js` | App shell: state, bottom tabs, `runLive()` / `runScheduled()` (where live checks call `addFlag()`), and the root component. |
+| `src/preprocessing.js` | Preprocessing layer: `standardizeInput()`, look-alike correction, `buildCheck()` (plate + day + time → symbol string → `runDFA()`), `carStatus()`. |
+| `src/screens/` | One file per screen: Onboarding, Home (Check plate), Scan, Result, Flagged, Schedule, My cars, Guide. |
+| `src/components/` | Shared UI and animations (`ui.js`), the notched `TabBar`, and the `ErrorBoundary`. |
+| `src/theme.js`, `src/storage.js`, `src/assets.js` | Light/dark palette and styles; AsyncStorage keys, crash note and car photos; logo images. |
 | My cars | Named cars saved on the phone (AsyncStorage). The My cars tab shows each car's live coding status (DFA run every 30 s); add, rename, remove. Saved cars also appear as chips on Check plate / Schedule. |
 | `assets/` | PlateWise logo: app icon, adaptive icon, splash, header mark. |
 
